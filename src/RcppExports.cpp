@@ -176,6 +176,28 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// simple_Psi_function_cpp
+arma::mat simple_Psi_function_cpp(int K);
+RcppExport SEXP _latentcov_sbm_simple_Psi_function_cpp(SEXP KSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< int >::type K(KSEXP);
+    rcpp_result_gen = Rcpp::wrap(simple_Psi_function_cpp(K));
+    return rcpp_result_gen;
+END_RCPP
+}
+// egozcue_Psi_function_cpp
+arma::mat egozcue_Psi_function_cpp(int K);
+RcppExport SEXP _latentcov_sbm_egozcue_Psi_function_cpp(SEXP KSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< int >::type K(KSEXP);
+    rcpp_result_gen = Rcpp::wrap(egozcue_Psi_function_cpp(K));
+    return rcpp_result_gen;
+END_RCPP
+}
 // default_Psi_function_cpp
 arma::mat default_Psi_function_cpp(int K);
 RcppExport SEXP _latentcov_sbm_default_Psi_function_cpp(SEXP KSEXP) {
@@ -213,6 +235,8 @@ static const R_CallMethodDef CallEntries[] = {
     {"_latentcov_sbm_rmatrixnormal_cpp", (DL_FUNC) &_latentcov_sbm_rmatrixnormal_cpp, 3},
     {"_latentcov_sbm_dmatrixnormal_cpp", (DL_FUNC) &_latentcov_sbm_dmatrixnormal_cpp, 5},
     {"_latentcov_sbm_compute_Uinv", (DL_FUNC) &_latentcov_sbm_compute_Uinv, 1},
+    {"_latentcov_sbm_simple_Psi_function_cpp", (DL_FUNC) &_latentcov_sbm_simple_Psi_function_cpp, 1},
+    {"_latentcov_sbm_egozcue_Psi_function_cpp", (DL_FUNC) &_latentcov_sbm_egozcue_Psi_function_cpp, 1},
     {"_latentcov_sbm_default_Psi_function_cpp", (DL_FUNC) &_latentcov_sbm_default_Psi_function_cpp, 1},
     {"_latentcov_sbm_ilrInv_cpp", (DL_FUNC) &_latentcov_sbm_ilrInv_cpp, 3},
     {NULL, NULL, 0}

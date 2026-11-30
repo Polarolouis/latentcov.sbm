@@ -198,6 +198,14 @@ compute_Uinv <- function(U) {
     .Call(`_latentcov_sbm_compute_Uinv`, U)
 }
 
+simple_Psi_function_cpp <- function(K) {
+    .Call(`_latentcov_sbm_simple_Psi_function_cpp`, K)
+}
+
+egozcue_Psi_function_cpp <- function(K) {
+    .Call(`_latentcov_sbm_egozcue_Psi_function_cpp`, K)
+}
+
 default_Psi_function_cpp <- function(K) {
     .Call(`_latentcov_sbm_default_Psi_function_cpp`, K)
 }

@@ -34,7 +34,13 @@ double dmatrixnormal_cpp(const arma::mat &X, const arma::mat &M,
 arma::mat compute_Uinv(const arma::mat &U) { return inv_sympd(U); }
 
 // [[Rcpp::export]]
-arma::mat default_Psi_function_cpp(int K) {
+arma::mat simple_Psi_function_cpp(int K) {
+  arma::mat Psi = arma::eye(K - 1, K);
+  return Psi;
+}
+
+// [[Rcpp::export]]
+arma::mat egozcue_Psi_function_cpp(int K) {
   arma::mat Psi(K - 1, K, arma::fill::zeros);
   for (int j = 0; j < K - 1; ++j) {
     double coef =
@@ -44,6 +50,11 @@ arma::mat default_Psi_function_cpp(int K) {
     }
     Psi(j, j) = -coef;
   }
+  return Psi;
+}
+// [[Rcpp::export]]
+arma::mat default_Psi_function_cpp(int K) {
+  arma::mat Psi = simple_Psi_function_cpp(K);
   return Psi;
 }
 
