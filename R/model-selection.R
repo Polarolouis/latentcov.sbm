@@ -77,8 +77,89 @@ icl_logL_rho <- function(
 }
 
 
-icl_logL_P_approx <- function(Pstar, Sigma, sigma2) {}
+icl_logL_P_approx <- function(
+  Pstar,
+  Z,
+  Sigma,
+  sigma2,
+  basis = default_Psi_function(ncol(Pstar) + 1),
+  transformation = ilrInv
+) {
+  n1 <- nrow(Pstar)
+  K <- ncol(Pstar) + 1
+  h_Pstar_Z <- log_prior_plus_log_Z_given_P(
+    P = Pstar,
+    Z = Z,
+    Sigma = Sigma,
+    sigma2 = sigma2,
+    basis = basis,
+    transformation = transformation
+  )
 
+  return(
+    h_Pstar_Z +
+      n1 * (K - 1) * 0.5 * log(2 * pi) -
+      0.5 *
+        log(det(log_prior_plus_log_Z_given_P_hessian_vec_row(
+          Pstar,
+          Sigma,
+          sigma2,
+          basis,
+          transformation
+        )))
+  )
+}
+
+compute_icl_laplace <- function(
+  Y,
+  Z,
+  W,
+  P,
+  Sigma,
+  sigma2,
+  emission = "poisson",
+  priors = default_priors(
+    K = ncol(Z),
+    R = ncol(W),
+    model = "latent",
+    emission = emission
+  ),
+  basis = default_Psi_function(ncol(P) + 1),
+  transformation = ilrInv
+) {
+  Pstar <- relaxed_fixed_point_MAP_P(
+    Pinit = P,
+    Sigma = Sigma,
+    sigma2 = sigma2,
+    Z = Z,
+    basis = basis,
+    transformation = transformation
+  )
+
+  K <- ncol(Z)
+  R <- ncol(W)
+
+  icl_alpha <- icl_logL_alpha(
+    emission = emission,
+    K = K,
+    R = R,
+    priors = priors,
+    Y = Y,
+    Z = Z,
+    W = W
+  )
+  icl_rho <- icl_logL_rho(R = R, priors = priors, W = W)
+  icl_P <- icl_logL_P_approx(
+    Pstar = Pstar,
+    Z = Z,
+    Sigma = Sigma,
+    sigma2 = sigma2,
+    basis = basis,
+    transformation = transformation
+  )
+
+  return(icl_alpha + icl_rho + icl_P)
+}
 
 #' Fixed-point algorithm to compute \eqn{P^{*}} the maximum a
 #' posteriori
@@ -99,8 +180,9 @@ relaxed_fixed_point_MAP_P <- function(
   Z,
   basis = default_Psi_function(ncol(Pinit) + 1),
   transformation = ilrInv,
+  value_only = TRUE,
   tolerance = 1e-3,
-  max_iterations = 10000L,
+  max_iterations = 100L,
   relax_coeff = 0.5
 ) {
   Pold <- Pinit
@@ -165,7 +247,16 @@ relaxed_fixed_point_MAP_P <- function(
     )
     iter <- iter + 1
   }
-  return(list(P = Pnew, obj = obj_vec, grad = grad_vec, diff = difference_vec))
+  if (value_only) {
+    return(Pnew)
+  } else {
+    return(list(
+      P = Pnew,
+      obj = obj_vec,
+      grad = grad_vec,
+      diff = difference_vec
+    ))
+  }
 }
 
 #' Unfinished attempt at Newton implementation
