@@ -13,7 +13,7 @@ relaxed_fixed_point_MAP_P(
   basis = default_Psi_function(ncol(Pinit) + 1),
   transformation = ilrInv,
   tolerance = 0.001,
-  max_iterations = 10000L,
+  max_iterations = 100L,
   relax_coeff = 0.5
 )
 }
