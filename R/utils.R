@@ -852,7 +852,20 @@ known_membership_to_labels <- function(memb) {
 
 #' Function to construct default priors for each \eqn{K, R} values.
 #'
-default_priors <- function(model = "lbm", emission = "poisson") {}
+default_priors <- function(K, R, model = "lbm", emission = "poisson") {
+  common_priors <- list(gammas_0 = rep(2, R))
+  model_priors <- switch(
+    model,
+    "lbm" = list(etas_0 = rep(2, K)),
+    "latent" = list()
+  )
+  emission_priors <- switch(
+    emission,
+    "poisson" = list(a0 = 1, b0 = 1),
+    "bernoulli" = list(a0 = 1, b0 = 1)
+  )
+  return(c(common_priors, model_priors, emission_priors))
+}
 
 #' Split a list of clusters
 #'
