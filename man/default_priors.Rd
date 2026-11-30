@@ -4,7 +4,7 @@
 \alias{default_priors}
 \title{Function to construct default priors for each \eqn{K, R} values.}
 \usage{
-default_priors(model = "lbm", emission = "poisson")
+default_priors(K, R, model = "lbm", emission = "poisson")
 }
 \description{
 Function to construct default priors for each \eqn{K, R} values.
