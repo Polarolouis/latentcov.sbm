@@ -109,7 +109,7 @@ log_Z_given_P_grad <- function(
 #'
 #' @return an \eqn{n_1(K-1)\times n_1(K-1)} Hessian for the \eqn{\operatorname{ilr}^{-1}(P)}
 #' @keywords internal
-log_Z_given_P_hessian_row <- function(
+log_Z_given_P_hessian_vec_row <- function(
   P,
   basis = default_Psi_function(ncol(P) + 1),
   transformation = ilrInv
@@ -129,6 +129,40 @@ log_Z_given_P_hessian_row <- function(
   return(hessian)
 }
 
+#' Compute the Hessian of log p(Z | P)
+#'
+#' @inheritParams log_Z_given_P_hessian_vec_row
+#'
+#' @return An n1(K-1) x n1(K-1) Hessian using column-wise
+#'   vectorization of P.
+#' @keywords internal
+log_Z_given_P_hessian_vec_column <- function(
+  P,
+  basis = default_Psi_function(ncol(P) + 1),
+  transformation = ilrInv
+) {
+  probs <- transformation(P)
+  n1 <- nrow(P)
+  K <- ncol(P) + 1
+  q <- K - 1
+
+  hessian <- matrix(0, nrow = n1 * q, ncol = n1 * q)
+
+  for (i in seq_len(n1)) {
+    prob_i <- probs[i, ]
+
+    B_i <- basis %*%
+      (diag(prob_i) - tcrossprod(prob_i)) %*%
+      t(basis)
+
+    # Indices of individual i under column-wise vectorization
+    idx <- i + (seq_len(q) - 1) * n1
+
+    hessian[idx, idx] <- -B_i
+  }
+
+  return(hessian)
+}
 
 #### matrix normal prior gradient, hessian
 #' Computes the log prior density for the matrix normal distribution
@@ -236,7 +270,7 @@ log_prior_plus_log_Z_given_P_grad <- function(
     log_Z_given_P_grad(P, Z, basis, transformation)
 }
 
-#' Compute the Hessian of log prior + log p(Z|P)
+#' Compute the row vectorized Hessian of log prior + log p(Z|P)
 #'
 #' @inheritParams log_prior_plus_log_Z_given_P
 #' @inheritParams log_dmatrixnormal_hessian
@@ -250,5 +284,22 @@ log_prior_plus_log_Z_given_P_hessian_vec_row <- function(
   transformation = ilrInv
 ) {
   log_dmatrixnormal_hessian_vec_row(solve(Sigma), sigma2, K = ncol(P) + 1) +
-    log_Z_given_P_hessian_row(P, basis, transformation)
+    log_Z_given_P_hessian_vec_row(P, basis, transformation)
+}
+
+#' Compute the column vectorized Hessian of log prior + log p(Z|P)
+#'
+#' @inheritParams log_prior_plus_log_Z_given_P
+#' @inheritParams log_dmatrixnormal_hessian
+#'
+#' @return the combined log probabilities
+log_prior_plus_log_Z_given_P_hessian_vec_column <- function(
+  P,
+  Sigma,
+  sigma2,
+  basis = default_Psi_function(ncol(P) + 1),
+  transformation = ilrInv
+) {
+  log_dmatrixnormal_hessian_vec_column(solve(Sigma), sigma2, K = ncol(P) + 1) +
+    log_Z_given_P_hessian_vec_column(P, basis, transformation)
 }
