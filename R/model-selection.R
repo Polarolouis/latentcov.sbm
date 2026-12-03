@@ -110,7 +110,14 @@ icl_logL_P_approx <- function(
   )
 }
 
-compute_icl_laplace <- function(
+#' Compute ICL MAP for Y,Z,W
+#'
+#' @param Y the adjacency matrix
+#' @param W the col attributions
+#' @param emission the emission distribution
+#' @param priors the priors used there
+#' @inheritParams log_prior_plus_log_Z_given_P
+compute_icl_MAP_laplace <- function(
   Y,
   Z,
   W,
@@ -125,7 +132,8 @@ compute_icl_laplace <- function(
     emission = emission
   ),
   basis = default_Psi_function(ncol(P) + 1),
-  transformation = ilrInv
+  transformation = ilrInv,
+  sum_only = TRUE
 ) {
   Pstar <- relaxed_fixed_point_MAP_P(
     Pinit = P,
@@ -157,8 +165,11 @@ compute_icl_laplace <- function(
     basis = basis,
     transformation = transformation
   )
-
-  return(icl_alpha + icl_rho + icl_P)
+  if (sum_only) {
+    return(icl_alpha + icl_rho + icl_P)
+  } else {
+    return(list(icl_alpha = icl_alpha, icl_rho = icl_rho, icl_P = icl_P))
+  }
 }
 
 #' Fixed-point algorithm to compute \eqn{P^{*}} the maximum a
