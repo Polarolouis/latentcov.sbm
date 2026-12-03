@@ -150,6 +150,56 @@ simulate_Z_from_P <- function(P, transformation = ilrInvcpp) {
   return(Z)
 }
 
+#' Simulate W from n and probabilities
+#'
+#' @param n an integer the number of nodes
+#' @param probs a vector of probabilities for each of the
+#' clusters
+#'
+#' @return a sample of the categorical distribution
+simulate_W <- function(n, probs) {
+  R <- length(probs)
+  factor(
+    sample.int(R, size = n, replace = TRUE, prob = probs),
+    levels = seq(1, R)
+  )
+}
+
+#' Simulate an SBM from alpha, Z and W with a given emission distribution
+#'
+#' @param alpha the connectivity matrix, depends on the choice
+#' of emission
+#' @param Z a vector with integer (or factor) indicating the
+#' clusters of the row nodes
+#' @param W a vector with integer (or factor) indicating the
+#' clusters of the column nodes
+#'
+#' @return a (bi-)adjacency matrix sampled from the parameters of size \code{length(Z)*length(W)}
+simulate_emission_SBM_alpha_Z_W <- function(emission = "poisson", alpha, Z, W) {
+  check_emission_distribution(emission)
+  ind_Z <- .one_hot(Z, nrow(alpha))
+  ind_W <- .one_hot(W, ncol(alpha))
+
+  meanmat <- ind_Z %*% alpha %*% t(ind_W)
+
+  switch(
+    emission,
+    "poisson" = matrix(
+      stats::rpois(n = nrow(ind_Z) * nrow(ind_W), meanmat),
+      nrow(ind_Z)
+    ),
+    "bernoulli" = matrix(
+      stats::rbinom(
+        n = nrow(ind_Z) * nrow(ind_W),
+        size = 1,
+        prob = meanmat
+      ),
+      nrow(ind_Z)
+    ),
+    cli::cli_abort("Uninmplemented emission: {.val {emission}}")
+  )
+}
+
 #' Simulate an SBM from alpha, Z and W with a Poisson emission distribution
 #'
 #' @param alpha the connectivity matrix, real numbers
@@ -160,14 +210,28 @@ simulate_Z_from_P <- function(P, transformation = ilrInvcpp) {
 #'
 #' @return a (bi-)adjacency matrix sampled from the parameters of size \code{length(Z)*length(W)}
 simulate_Poisson_SBM_alpha_Z_W <- function(alpha, Z, W) {
-  ind_Z <- .one_hot(Z, nrow(alpha))
-  ind_W <- .one_hot(W, ncol(alpha))
-
-  meanmat <- ind_Z %*% alpha %*% t(ind_W)
-
-  matrix(stats::rpois(n = nrow(ind_Z) * nrow(ind_W), meanmat), nrow(ind_Z))
+  simulate_emission_SBM_alpha_Z_W(
+    emission = "poisson",
+    alpha = alpha,
+    Z = Z,
+    W = W
+  )
 }
 
 #' @rdname simulate_Poisson_SBM_alpha_Z_W
 #' @export
 simulate_SBM_alpha_Z_W <- simulate_Poisson_SBM_alpha_Z_W
+
+simulate_emission_LatentCovSBM_alpha_Z_W <- function(
+  emission = "poisson",
+  Sigma,
+  sigma2,
+  K,
+  alpha,
+  n2,
+  rho
+) {
+  Z <- simulate_Z_from_P(simulate_P(K, Sigma, sigma2))
+  W <- simulate_W(n = n2, probs = rho)
+  simulate_emission_SBM_alpha_Z_W(emission, alpha, Z, W)
+}
