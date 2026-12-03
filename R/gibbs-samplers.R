@@ -435,6 +435,8 @@ gibbs_sampling_lbm_poisson <- function(
 #'
 #' @param emission a string indicating the emission distribution:
 #'   `"poisson"` or `"bernoulli"`. Defaults to `"poisson"`.
+#' @param init_P a matrix or NULL, indicating a starting value
+#' for the P matrix
 #' @inheritParams gibbs_sampling_lbm_cov_poisson
 #'
 #' @return A list with sampled trajectories:
@@ -448,6 +450,7 @@ gibbs_sampling_lbm_cov_internal <- function(
   emission = "poisson",
   init_Z = NULL,
   init_W = NULL,
+  init_P = NULL,
   niter = 50L,
   niter_metropolis = 1L,
   priors_hyper_params = list(
@@ -530,11 +533,15 @@ gibbs_sampling_lbm_cov_internal <- function(
   }
 
   ### P
-  current_P <- t(mvtnorm::rmvnorm(
-    n = K - 1,
-    mean = rep(0, nrow(Sigma)),
-    sigma = current_sigma2 * Sigma
-  ))
+  if (is.null(init_P)) {
+    current_P <- t(mvtnorm::rmvnorm(
+      n = K - 1,
+      mean = rep(0, nrow(Sigma)),
+      sigma = current_sigma2 * Sigma
+    ))
+  } else {
+    current_P <- init_P
+  }
   dimnames(current_P) <- list(
     "Individual" = paste0("P", seq_len(nrow(Y))),
     "Coordinates" = seq_len(K - 1)
@@ -717,6 +724,7 @@ gibbs_sampling_lbm_cov_bernoulli <- function(
   R,
   init_Z = NULL,
   init_W = NULL,
+  init_P = NULL,
   niter = 50L,
   niter_metropolis = 1L,
   priors_hyper_params = list(
@@ -784,6 +792,8 @@ gibbs_sampling_lbm_cov_bernoulli <- function(
 #' matrix (`nrow(Y)` x `K`). Defaults to NULL.
 #' @param init_W Initial column-membership indicator
 #' matrix (`ncol(Y)` x `R`). Defaults to NULL.
+#' @param init_P a matrix or NULL, indicating a starting value
+#' for the P matrix
 #' @param niter Number of Gibbs iterations.
 #' @param niter_metropolis Number of Metropolis updates
 #' per row for `P`.
@@ -824,6 +834,7 @@ gibbs_sampling_lbm_cov_poisson <- function(
   R,
   init_Z = NULL,
   init_W = NULL,
+  init_P = NULL,
   niter = 50L,
   niter_metropolis = 1L,
   priors_hyper_params = list(
@@ -912,8 +923,9 @@ gibbs_sampling_lbm_cov_poisson <- function(
 gibbs_sampling_lbm_cov_mixed_membership_internal <- function(
   Sigma,
   Y,
-  init_Z,
-  init_W,
+  init_Z = NULL,
+  init_W = NULL,
+  init_P = NULL,
   K,
   R,
   emission = "poisson",
@@ -994,11 +1006,15 @@ gibbs_sampling_lbm_cov_mixed_membership_internal <- function(
   }
 
   ### P
-  current_P <- t(mvtnorm::rmvnorm(
-    n = K - 1,
-    mean = rep(0, nrow(Sigma)),
-    sigma = current_sigma2 * Sigma
-  ))
+  if (is.null(init_P)) {
+    current_P <- t(mvtnorm::rmvnorm(
+      n = K - 1,
+      mean = rep(0, nrow(Sigma)),
+      sigma = current_sigma2 * Sigma
+    ))
+  } else {
+    current_P <- init_P
+  }
   dimnames(current_P) <- list(
     "Individual" = paste0("P", seq_len(nrow(Y))),
     "Coordinates" = seq_len(K - 1)
@@ -1170,8 +1186,9 @@ gibbs_sampling_lbm_cov_mixed_membership_internal <- function(
 gibbs_sampling_lbm_cov_bernoulli_mixed_membership <- function(
   Sigma,
   Y,
-  init_Z,
-  init_W,
+  init_Z = NULL,
+  init_W = NULL,
+  init_P = NULL,
   K,
   R,
   niter = 50L,
@@ -1256,8 +1273,9 @@ gibbs_sampling_lbm_cov_bernoulli_mixed_membership <- function(
 gibbs_sampling_lbm_cov_poisson_mixed_membership <- function(
   Sigma,
   Y,
-  init_Z,
-  init_W,
+  init_Z = NULL,
+  init_W = NULL,
+  init_P = NULL,
   K,
   R,
   niter = 50L,

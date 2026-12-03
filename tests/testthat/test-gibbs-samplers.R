@@ -18,6 +18,10 @@
 .ny_bernoulli_na[5, 1] <- NA
 
 .z_init <- .one_hot(rep(c(1, 2, 3), each = 2), 3)
+eps <- 0.001
+.z_eps <- .z_init * (1 - eps)
+.z_eps[which(.z_eps == 0)] <- eps
+.p_init <- ilr(.z_eps)
 .w_init <- .one_hot(c(1, 2, 1, 2, 1), 2)
 .hp <- list(etas_0 = rep(2, 3), gammas_0 = rep(2, 2), a0 = 1, b0 = 1)
 
@@ -470,6 +474,26 @@ for (emission in emission_distributions) {
     }
   )
 
+  test_that(
+    glue::glue(
+      "Latent Cov with {emission} emission: init_P works"
+    ),
+    {
+      set.seed(20)
+      out <- latentcov_gibbs_sampler(
+        Sigma = Sigma_fx,
+        Y = .ny,
+        K = 3,
+        R = 2,
+        niter = 5,
+        init_Z = .z_init,
+        init_W = .w_init,
+        init_P = .p_init
+      )
+      expect_false(anyNA(as.data.frame(posterior::as_draws_df(out))))
+    }
+  )
+
   # ---- mixed-membership latent covariance Poisson LBM --------------------------
 
   mixed_memberships_latentcov_gibbs_sampler <- switch(
@@ -763,6 +787,27 @@ for (emission in emission_distributions) {
     )
     expect_false(anyNA(as.data.frame(posterior::as_draws_df(out))))
   })
+
+  test_that(
+    glue::glue(
+      "Mixed-memberships Latent Cov with {emission} emission: works with init_P"
+    ),
+    {
+      set.seed(30)
+      zsoft <- ilrInv(P_fx)
+      out <- mixed_memberships_latentcov_gibbs_sampler(
+        Sigma = Sigma_fx,
+        Y = .ny,
+        init_Z = zsoft,
+        init_W = .w_init,
+        init_P = .p_init,
+        K = 3,
+        R = 2
+      )
+      expect_false(anyNA(as.data.frame(posterior::as_draws_df(out))))
+    }
+  )
+
   # ---- coverage: initial proportion draws, force_order, auto_save, chains ----
 
   test_that("classical Gibbs initializes NULL proportions sorted by force_order", {
