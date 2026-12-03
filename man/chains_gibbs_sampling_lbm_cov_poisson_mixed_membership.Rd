@@ -34,6 +34,8 @@ counts.}
     \item{\code{R}}{Number of column groups.}
     \item{\code{init_W}}{Initial column-membership indicator
 matrix (\code{ncol(Y)} x \code{R}). Defaults to NULL.}
+    \item{\code{init_P}}{a matrix or NULL, indicating a starting value
+for the P matrix}
     \item{\code{niter}}{Number of Gibbs iterations.}
     \item{\code{niter_metropolis}}{Number of Metropolis updates
 per row for \code{P}.}
