@@ -383,3 +383,197 @@ newton_MAP_P <- function(
   }
   return(list(P = Pnew, obj = obj_vec, grad = grad_vec, diff = difference_vec))
 }
+
+#' Returns a matrix with the model index having the best ICL
+#'
+#' @param ICL_array an array in (K,R,Nb Models) for which the
+#' best model index is extracted
+#'
+#' @return the matrix with indices
+#'
+#' @keywords internal
+select_best_ICL <- function(ICL_array) {
+  apply(ICL_array, 1:2, which.max)
+}
+
+#' Split a list of clusters
+#'
+#' @param X an adjacency matrix
+#' @param Z a vector of cluster memberships
+#' @param Q The number of maximal clusters
+#'
+#' @keywords internal
+#'
+#' @return A list of Q clustering of Q+1 clusters
+split_clust <- function(X, Z, Q, is_bipartite = nrow(X) != ncol(X)) {
+  X <- matrix(X, nrow = nrow(X), ncol = ncol(X))
+  Z_split <- lapply(
+    seq(Q),
+    FUN = function(q) {
+      if (sum(Z == q) <= 3) {
+        return(Z)
+      }
+      Z_new <- Z
+      mx <- ifelse(
+        is_bipartite,
+        mean(X[Z == q, ], na.rm = TRUE),
+        mean(X[Z == q, Z == q], na.rm = TRUE)
+      )
+      X[is.na(X)] <- mx
+      if (isSymmetric.matrix(X) || is_bipartite) {
+        Xsub <- X[Z == q, , drop = FALSE]
+      } else {
+        Xsub <- cbind(X[Z == q, , drop = FALSE], t(X[, Z == q, drop = FALSE]))
+      }
+      Xsub <- as.matrix(Xsub)
+      if (nrow(unique(Xsub, MARGIN = 1)) <= 3) {
+        return(Z)
+      }
+      C <- stats::kmeans(x = Xsub, centers = 2)$cluster
+      # C  <-  hierarClust(Xsub, 2)# + Q#stats::kmeans(x = .5 * (X[Z==q,] + t(X[,Z==q])), centers = 2)$cluster + Q
+      if (length(unique(C)) == 2) {
+        if (!is_bipartite) {
+          p1 <- c(
+            mean(X[Z == q, , drop = FALSE][C == 1, ]),
+            mean(X[, Z == q, drop = FALSE][, C == 1])
+          )
+          p2 <- c(
+            mean(X[Z == q, , drop = FALSE][C == 2, ]),
+            mean(X[, Z == q, drop = FALSE][, C == 2])
+          )
+        } else {
+          p1 <- c(
+            mean(X[Z == q, , drop = FALSE][C == 1, ])
+          )
+          p2 <- c(
+            mean(X[Z == q, , drop = FALSE][C == 2, ])
+          )
+        }
+        c <- which.max(abs(p1 - p2))
+        md <- sample(
+          x = 2,
+          size = 2,
+          replace = FALSE,
+          prob = c(
+            max(1 / ncol(Xsub), p1[c]),
+            max(1 / ncol(Xsub), p2[c])
+          )
+        )
+        Z_new[Z == q][C == which.min(md)] <- Q + 1
+      }
+
+      return(Z_new)
+    }
+  )
+  Z_split <- Z_split[which(sapply(X = Z_split, FUN = function(x) !is.null(x)))]
+  return(Z_split)
+}
+
+#' Merge a list of clusters
+#'
+#' @importFrom utils combn
+#'
+#' @param Z a vector of cluster memberships
+#' @param Q the number of original clusters
+#'
+#' @return A list of Q(Q-1)/2 clustering of Q-1 clusters
+#'
+#' @keywords internal
+merge_clust <- function(Z, Q) {
+  Z_merge <- lapply(
+    X = 1:choose(Q, 2),
+    FUN = function(q) {
+      Z[Z == utils::combn(Q, 2)[2, q]] <- utils::combn(Q, 2)[1, q]
+      if (utils::combn(Q, 2)[2, q] < Q) {
+        Z[Z > utils::combn(Q, 2)[2, q]] <- Z[Z > utils::combn(Q, 2)[2, q]] - 1
+      }
+      return(Z)
+    }
+  )
+  return(Z_merge)
+}
+
+#' Split P by drawing another vector
+#'
+#' @inheritParams gibbs_sampling_lbm_cov_internal
+#'
+#' @keywords internal
+split_with_P <- function(P, Sigma, sigma2) {
+  new_col <- t(mvtnorm::rmvnorm(n = 1, sigma = sigma2 * Sigma))
+  Pnew <- cbind(P, new_col)
+  return(Pnew)
+}
+
+#' Perform model selection with an ICL criterion
+#'
+#' @inheritParams gibbs_sampling_lbm_cov_internal
+#' @param priors_hyper_params_generator A function of (K,R)
+#' providing the wanted priors
+#' @param nmodels_keep an integer, the number of models to keep to
+#' along with the best one
+#' @param max_K the maximal number of row groups to explore to
+#' @param max_R the maximal number of column groups to explore to
+model_selection_lbm_cov_internal <- function(
+  Sigma,
+  Y,
+  max_K = 10,
+  max_R = 10,
+  ICL_criterion = compute_icl_MAP_laplace,
+  emission = "poisson",
+  init_Z = NULL,
+  init_W = NULL,
+  niter = 1000L,
+  niter_metropolis = 1L,
+  max_passes = 10,
+  nmodels_keep = 5L,
+  priors_hyper_params_generator = default_priors,
+  rho = 1,
+  sigma2_fixed = TRUE,
+  known_alpha = NULL,
+  known_P = NULL,
+  known_W = NULL,
+  known_Z = NULL,
+  known_rho = NULL,
+  P_sampler = sample_P_metropolis_trick_cpp_fast,
+  minibatch = TRUE,
+  tol = TOL,
+  verbose = getOption("latentcov.sbm.verbose", default = FALSE),
+  prefix = "",
+  auto_save_path = tempfile(pattern = "lbmcov_", fileext = ".Rds"),
+  save_every_each_iter = 100L
+) {
+  # Start by fitting at K=2, R=2
+  model_array <- array(list(), dim = c(max_K, max_R, nmodels_keep))
+  MAP_param_array <- array(list(), dim = c(max_K, max_R, nmodels_keep))
+  k <- 2
+  r <- 2
+  model_array[k, r, ] <- lapply(seq(nmodels_keep), function(m) {
+    gibbs_sampling_lbm_cov_internal(
+      Sigma = Sigma,
+      Y = Y,
+      K = k,
+      R = r,
+      emission = emission,
+      init_Z = init_Z,
+      init_W = init_W,
+      niter = niter,
+      niter_metropolis = niter_metropolis,
+      priors_hyper_params = priors_hyper_params_generator(k, r),
+      rho = rho,
+      sigma2_fixed = sigma2_fixed,
+      known_alpha = known_alpha,
+      known_P = known_P,
+      known_W = known_W,
+      known_Z = known_Z,
+      P_sampler = P_sampler,
+      minibatch = minibatch,
+      tol = tol,
+      verbose = verbose,
+      prefix = ifelse(
+        prefix == "",
+        glue::glue("({k},{r}) repetition {m} - "),
+        glue::glue("{prefix} - ({k},{r}) repetition {m} - ")
+      )
+    )
+  })
+}
