@@ -793,6 +793,15 @@ auto_save <- function(
   return(invisible(path))
 }
 
+spectral_clipping <- function(A, alpha = 1e-6, beta = Inf) {
+  r <- eigen(A)
+  A_clipped <- r$vectors %*%
+    diag(pmin(pmax(r$values, alpha), beta)) %*%
+    t(r$vectors)
+  return(A_clipped)
+}
+
+
 .logit <- function(x) {
   return(1 / (1 + exp(-x)))
 }
@@ -852,17 +861,46 @@ known_membership_to_labels <- function(memb) {
 
 #' Function to construct default priors for each \eqn{K, R} values.
 #'
-default_priors <- function(K, R, model = "lbm", emission = "poisson") {
-  common_priors <- list(gammas_0 = rep(2, R))
+#' Allowing to provide constant values for the emission and clustering
+#' parameters.
+#'
+#' @param K the number of row clusters
+#' @param R the number of column clusters
+#' @param model a string, one of "lbm" or "latent", selecting the model for
+#' which to generate the priors
+#' @param column_prior_value a numeric, setting the Dirichlet prior for the
+#' column groups
+#' @param row_prior_value a numeric, setting the Dirichlet prior for the
+#' row groups in the classical LBM
+#' @param emission_prior_values a list that contained the named parameters
+#' of the emission prior distribution
+#'
+#' @return a list containing all the relevants priors
+default_priors <- function(
+  K,
+  R,
+  model = "lbm",
+  emission = "poisson",
+  column_prior_value = 2L,
+  row_prior_value = 2L,
+  emission_prior_values = list(a0 = 1, b0 = 1)
+) {
+  common_priors <- list(gammas_0 = rep(column_prior_value, R))
   model_priors <- switch(
     model,
-    "lbm" = list(etas_0 = rep(2, K)),
+    "lbm" = list(etas_0 = rep(row_prior_value, K)),
     "latent" = list()
   )
   emission_priors <- switch(
     emission,
-    "poisson" = list(a0 = 1, b0 = 1),
-    "bernoulli" = list(a0 = 1, b0 = 1)
+    "poisson" = list(
+      a0 = emission_prior_values[["a0"]],
+      b0 = emission_prior_values[["b0"]]
+    ),
+    "bernoulli" = list(
+      a0 = emission_prior_values[["a0"]],
+      b0 = emission_prior_values[["b0"]]
+    )
   )
   return(c(common_priors, model_priors, emission_priors))
 }
