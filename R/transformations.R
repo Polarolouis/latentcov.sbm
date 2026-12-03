@@ -30,7 +30,7 @@ default_Psi_function <- function(K) {
 #'
 #' @inheritParams default_Psi_function
 simple_Psi_function <- function(K) {
-  diag(K)[-K, ]
+  matrix(diag(K)[-K, ], ncol = K)
 }
 
 #' Builds the change-of-basis from Egozcue et al. 2003,2005 or Hron et al. 2010
