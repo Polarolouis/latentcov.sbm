@@ -11,6 +11,7 @@ gibbs_sampling_lbm_cov_bernoulli(
   R,
   init_Z = NULL,
   init_W = NULL,
+  init_P = NULL,
   niter = 50L,
   niter_metropolis = 1L,
   priors_hyper_params = list(alpha_0 = 1, beta_0 = 1, gammas_0 = rep(2, R), a0 = 1, b0 =
@@ -47,6 +48,9 @@ matrix (\code{nrow(Y)} x \code{K}). Defaults to NULL.}
 
 \item{init_W}{Initial column-membership indicator
 matrix (\code{ncol(Y)} x \code{R}). Defaults to NULL.}
+
+\item{init_P}{a matrix or NULL, indicating a starting value
+for the P matrix}
 
 \item{niter}{Number of Gibbs iterations.}
 

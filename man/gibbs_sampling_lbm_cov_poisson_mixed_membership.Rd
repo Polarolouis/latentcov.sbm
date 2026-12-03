@@ -7,8 +7,9 @@
 gibbs_sampling_lbm_cov_poisson_mixed_membership(
   Sigma,
   Y,
-  init_Z,
-  init_W,
+  init_Z = NULL,
+  init_W = NULL,
+  init_P = NULL,
   K,
   R,
   niter = 50L,
@@ -43,6 +44,9 @@ initialized from \code{ilrInv(current_P)}.}
 
 \item{init_W}{Initial column-membership indicator
 matrix (\code{ncol(Y)} x \code{R}). Defaults to NULL.}
+
+\item{init_P}{a matrix or NULL, indicating a starting value
+for the P matrix}
 
 \item{K}{Number of row groups.}
 
