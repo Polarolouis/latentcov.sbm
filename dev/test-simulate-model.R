@@ -9,7 +9,7 @@ K <- 3
 R <- 4
 
 pi <- c(0.5, 0.3, 0.2)
-rho <- c(0.55, 0.25, 0.1, 0.05) #rep(1/R,R)
+rho <- c(0.55, 0.25, 0.1, 0.05) # rep(1/R,R)
 
 alpha <- matrix(
   c(
@@ -56,9 +56,13 @@ simulated_data <- lapply(data_id_seq, function(cond_idx) {
   Z <- simulate_Z_from_P(P)
   W <- simulate_W(n2, rho)
 
-  simulated_rho <- prop.table(table(W)) |> unname() |> as.vector()
+  simulated_rho <- prop.table(table(W)) |>
+    unname() |>
+    as.vector()
   names(simulated_rho) <- paste0("rho[", seq(R), "]")
-  simulated_pi <- prop.table(table(Z)) |> unname() |> as.vector()
+  simulated_pi <- prop.table(table(Z)) |>
+    unname() |>
+    as.vector()
   names(simulated_pi) <- paste0("pi[", seq(K), "]")
   simulated_meanpi <- simulated_pi
   names(simulated_meanpi) <- paste0("meanpi[", seq(K), "]")
@@ -108,6 +112,7 @@ future::plan("multicore")
 
 # Start by fitting at K=2, R=2
 model_array <- array(list(), dim = c(max_K, max_R, nmodels_keep))
+best_model_array <- array(list(), dim = c(max_K, max_R))
 MAP_param_array <- array(list(), dim = c(max_K, max_R, nmodels_keep))
 ICL_array <- array(NA, dim = c(max_K, max_R, nmodels_keep))
 k <- 2
@@ -170,6 +175,8 @@ ICL_array[k, r, ] <- sapply(MAP_param_array[k, r, ], function(MAP_list) {
   )
 })
 
+best_ICL_idx <- select_best_ICL(ICL_array)
+cbind(c(row(best_ICL_idx)), c(col(best_ICL_idx)), c(best_ICL_idx))
 # Beginning passes of split and merge
 best_icl <- max(ICL_array, na.rm = TRUE)
 continue_passes <- TRUE
@@ -180,12 +187,18 @@ while (continue_passes && pass_step < max_passes) {
   ## Forward split
   if (continue_forward) {
     ### TODO Improve there by parallelizing
-    for (k in seq(3, max_K)) {
-      for (r in seq(3, max_R)) {
+    for (k in seq(2, max_K)) {
+      for (r in seq(2, max_R)) {
         ####
-        for (split_method in c("clust", "P")) {
-          #####
-        }
+        # for (split_method in c("clust", "P")) {
+        #   #####
+        #   switch(split_method,
+        #     "clust" = {
+        #       split_clust(Y, MAP_param_array[[k - 1, r - 1]])
+        #     }
+        #   )
+        # }
+        split_clust(Y, MAP_param_array[[k, r, ]])
       }
     }
   }

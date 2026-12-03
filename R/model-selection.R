@@ -28,8 +28,7 @@ icl_logL_alpha <- function(
 
   suff_emission_stats <- sufficient_stats_emission(Y, Z, W, emission, mask)
 
-  switch(
-    emission,
+  switch(emission,
     "poisson" = {
       a0 <- priors[["a0"]]
       b0 <- priors[["b0"]]
@@ -393,7 +392,18 @@ newton_MAP_P <- function(
 #'
 #' @keywords internal
 select_best_ICL <- function(ICL_array) {
-  apply(ICL_array, 1:2, which.max)
+  mat <- apply(ICL_array, 1:2, which.max)
+  mat[sapply(mat, function(x) length(x) == 0)] <- NA_real_
+  mat
+}
+
+select_best_model <- function(model_array, ICL_array) {
+  best_ICL_array <- select_best_ICL(ICL_array)
+  apply(model_array, 1:2, FUN = function(model_list) {
+    sapply(model_list, function(model) {
+      Z <- .one_hot(extract_MAP_draws(draws, variable = "Z"), k)
+    })
+  })
 }
 
 #' Split a list of clusters
