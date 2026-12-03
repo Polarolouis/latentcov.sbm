@@ -28,7 +28,8 @@ icl_logL_alpha <- function(
 
   suff_emission_stats <- sufficient_stats_emission(Y, Z, W, emission, mask)
 
-  switch(emission,
+  switch(
+    emission,
     "poisson" = {
       a0 <- priors[["a0"]]
       b0 <- priors[["b0"]]
