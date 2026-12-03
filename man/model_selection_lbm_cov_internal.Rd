@@ -15,6 +15,7 @@ model_selection_lbm_cov_internal(
   init_W = NULL,
   niter = 1000L,
   niter_metropolis = 1L,
+  max_passes = 10,
   nmodels_keep = 5L,
   priors_hyper_params_generator = default_priors,
   rho = 1,

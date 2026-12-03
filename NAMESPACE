@@ -42,6 +42,7 @@ importFrom(stats,
   runif
 )
 importFrom(utils,
+  combn,
   head,
   tail
 )
