@@ -4,8 +4,37 @@
 \alias{default_priors}
 \title{Function to construct default priors for each \eqn{K, R} values.}
 \usage{
-default_priors(K, R, model = "lbm", emission = "poisson")
+default_priors(
+  K,
+  R,
+  model = "lbm",
+  emission = "poisson",
+  column_prior_value = 2L,
+  row_prior_value = 2L,
+  emission_prior_values = list(a0 = 1, b0 = 1)
+)
+}
+\arguments{
+\item{K}{the number of row clusters}
+
+\item{R}{the number of column clusters}
+
+\item{model}{a string, one of "lbm" or "latent", selecting the model for
+which to generate the priors}
+
+\item{column_prior_value}{a numeric, setting the Dirichlet prior for the
+column groups}
+
+\item{row_prior_value}{a numeric, setting the Dirichlet prior for the
+row groups in the classical LBM}
+
+\item{emission_prior_values}{a list that contained the named parameters
+of the emission prior distribution}
+}
+\value{
+a list containing all the relevants priors
 }
 \description{
-Function to construct default priors for each \eqn{K, R} values.
+Allowing to provide constant values for the emission and clustering
+parameters.
 }
