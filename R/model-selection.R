@@ -410,76 +410,89 @@ select_best_model <- function(model_array, ICL_array) {
 #' Split a list of clusters
 #'
 #' @param X an adjacency matrix
-#' @param Z a vector of cluster memberships
+#' @param Z a vector OR a factor of cluster memberships
 #' @param Q The number of maximal clusters
+#' @param is_bipartite whether X is bipartite (default: nrow != ncol)
 #'
 #' @keywords internal
 #'
-#' @return A list of Q clustering of Q+1 clusters
+#' @return A list of Q clustering of Q+1 clusters (same type as Z)
 split_clust <- function(X, Z, Q, is_bipartite = nrow(X) != ncol(X)) {
-  X <- matrix(X, nrow = nrow(X), ncol = ncol(X))
-  Z_split <- lapply(
-    seq(Q),
-    FUN = function(q) {
-      if (sum(Z == q) <= 3) {
-        return(Z)
-      }
-      Z_new <- Z
-      mx <- ifelse(
-        is_bipartite,
-        mean(X[Z == q, ], na.rm = TRUE),
-        mean(X[Z == q, Z == q], na.rm = TRUE)
-      )
-      X[is.na(X)] <- mx
-      if (isSymmetric.matrix(X) || is_bipartite) {
-        Xsub <- X[Z == q, , drop = FALSE]
-      } else {
-        Xsub <- cbind(X[Z == q, , drop = FALSE], t(X[, Z == q, drop = FALSE]))
-      }
-      Xsub <- as.matrix(Xsub)
-      if (nrow(unique(Xsub, MARGIN = 1)) <= 3) {
-        return(Z)
-      }
-      C <- stats::kmeans(x = Xsub, centers = 2)$cluster
-      # C  <-  hierarClust(Xsub, 2)# + Q#stats::kmeans(x = .5 * (X[Z==q,] + t(X[,Z==q])), centers = 2)$cluster + Q
-      if (length(unique(C)) == 2) {
-        if (!is_bipartite) {
-          p1 <- c(
-            mean(X[Z == q, , drop = FALSE][C == 1, ]),
-            mean(X[, Z == q, drop = FALSE][, C == 1])
-          )
-          p2 <- c(
-            mean(X[Z == q, , drop = FALSE][C == 2, ]),
-            mean(X[, Z == q, drop = FALSE][, C == 2])
-          )
-        } else {
-          p1 <- c(
-            mean(X[Z == q, , drop = FALSE][C == 1, ])
-          )
-          p2 <- c(
-            mean(X[Z == q, , drop = FALSE][C == 2, ])
-          )
-        }
-        c <- which.max(abs(p1 - p2))
-        md <- sample(
-          x = 2,
-          size = 2,
-          replace = FALSE,
-          prob = c(
-            max(1 / ncol(Xsub), p1[c]),
-            max(1 / ncol(Xsub), p2[c])
-          )
-        )
-        Z_new[Z == q][C == which.min(md)] <- Q + 1
-      }
+  is_fac <- is.factor(Z)
+  lev <- if (is_fac) levels(Z)
+  Z <- as.integer(Z) # les codes du factor (1..Q) servent de membreship
 
-      return(Z_new)
+  # Reconstruction d'un factor (niveaux d'origine + nouveau niveau Q + 1)
+  restore <- function(z) {
+    if (!is_fac) {
+      return(z)
     }
-  )
-  Z_split <- Z_split[which(sapply(X = Z_split, FUN = function(x) !is.null(x)))]
-  return(Z_split)
-}
+    new_lev <- c(lev, as.character(Q + 1))
+    factor(z, levels = seq_along(new_lev), labels = new_lev)
+  }
 
+  lapply(seq_len(Q), function(q) {
+    Z_new <- Z
+    idx <- which(Z == q)
+    if (length(idx) <= 3) {
+      return(if (is_fac) restore(Z_new) else Z_new)
+    }
+
+    # Bloc du cluster q (lignes seules si biparti, sinon lignes + colonnes)
+    block <- if (is_bipartite) {
+      X[idx, , drop = FALSE]
+    } else {
+      X[idx, idx, drop = FALSE]
+    }
+
+    # Valeurs manquantes remplacées par la moyenne du cluster
+    Xf <- X
+    Xf[is.na(Xf)] <- mean(block, na.rm = TRUE)
+
+    # Sous-matrice servant à séparer le cluster en deux
+    Xsub <- if (is_bipartite || isSymmetric(Xf)) {
+      Xf[idx, , drop = FALSE]
+    } else {
+      cbind(Xf[idx, , drop = FALSE], t(Xf[, idx, drop = FALSE]))
+    }
+
+    if (nrow(unique(Xsub)) <= 3) {
+      return(if (is_fac) restore(Z_new) else Z_new)
+    }
+
+    C <- stats::kmeans(Xsub, centers = 2)$cluster
+    if (length(unique(C)) != 2) {
+      return(if (is_fac) restore(Z_new) else Z_new)
+    }
+
+    # Moyennes des deux sous-groupes (lignes / colonnes pour le cas non symétrique)
+    p1 <- if (is_bipartite) {
+      mean(Xf[idx, ][C == 1, ])
+    } else {
+      c(mean(Xf[idx, ][C == 1, ]), mean(Xf[, idx][, C == 1]))
+    }
+    p2 <- if (is_bipartite) {
+      mean(Xf[idx, ][C == 2, ])
+    } else {
+      c(mean(Xf[idx, ][C == 2, ]), mean(Xf[, idx][, C == 2]))
+    }
+
+    # Dimension la plus discriminante
+    cd <- which.max(abs(p1 - p2))
+
+    # Choix pondéré aléatoire du sous-groupe déplacé vers Q + 1
+    md <- sample(
+      2,
+      2,
+      replace = FALSE,
+      prob = c(max(1 / ncol(Xsub), p1[cd]), max(1 / ncol(Xsub), p2[cd]))
+    )
+
+    Z_new[idx][C == which.min(md)] <- Q + 1
+
+    if (is_fac) restore(Z_new) else Z_new
+  })
+}
 #' Merge a list of clusters
 #'
 #' @importFrom utils combn

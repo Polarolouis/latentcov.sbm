@@ -149,14 +149,16 @@ model_array[k, r, ] <- lapply(seq(nmodels_keep), function(m) {
   futurize::futurize(seed = TRUE)
 MAP_param_array[k, r, ] <- lapply(model_array[k, r, ], function(draws) {
   list(
-    Z = .one_hot(extract_MAP_draws(draws, variable = "Z"), k),
-    W = .one_hot(extract_MAP_draws(draws, variable = "W"), r),
-    P = extract_parameter_draws(draws, variable = "P")
+    Zfac = extract_MAP_draws(draws, variable = "Z"),
+    Wfac = extract_MAP_draws(draws, variable = "W"),
+    Zind = .one_hot(extract_MAP_draws(draws, variable = "Z"), k),
+    Wind = .one_hot(extract_MAP_draws(draws, variable = "W"), r),
+    P = matrix(extract_parameter_draws(draws, variable = "P"), ncol = k - 1)
   )
 })
 ICL_array[k, r, ] <- sapply(MAP_param_array[k, r, ], function(MAP_list) {
-  Z <- MAP_list[["Z"]]
-  W <- MAP_list[["W"]]
+  Z <- MAP_list[["Zind"]]
+  W <- MAP_list[["Wind"]]
   P <- matrix(MAP_list[["P"]], ncol = k - 1)
   compute_icl_MAP_laplace(
     Y = Y,
@@ -167,8 +169,8 @@ ICL_array[k, r, ] <- sapply(MAP_param_array[k, r, ], function(MAP_list) {
     sigma2 = 1,
     emission = "poisson",
     priors = priors_hyper_params_generator(
-      K = ncol(MAP_list[["Z"]]),
-      R = ncol(MAP_list[["W"]]),
+      K = ncol(Z),
+      R = ncol(W),
       model = "latent",
       emission = emission
     )
@@ -198,7 +200,7 @@ while (continue_passes && pass_step < max_passes) {
         #     }
         #   )
         # }
-        split_clust(Y, MAP_param_array[[k, r, ]])
+        split_clust(Y, MAP_param_array[[k, r, 1]][["Zfac"]], k)
       }
     }
   }
