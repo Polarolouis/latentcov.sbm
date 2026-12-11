@@ -9,12 +9,14 @@ split_clust(X, Z, Q, is_bipartite = nrow(X) != ncol(X))
 \arguments{
 \item{X}{an adjacency matrix}
 
-\item{Z}{a vector of cluster memberships}
+\item{Z}{a vector OR a factor of cluster memberships}
 
 \item{Q}{The number of maximal clusters}
+
+\item{is_bipartite}{whether X is bipartite (default: nrow != ncol)}
 }
 \value{
-A list of Q clustering of Q+1 clusters
+A list of Q clustering of Q+1 clusters (same type as Z)
 }
 \description{
 Split a list of clusters
