@@ -63,6 +63,10 @@ ilr <- function(x, basis = default_Psi_function(ncol(x))) {
 #' @param basis The basis to use
 #' @return Transformed matrix
 ilrInv <- function(z, basis = default_Psi_function(ncol(z) + 1)) {
+  if (is.vector(z)) {
+    # Casting to matrix form assuming a row vector
+    z <- matrix(z, nrow = 1)
+  }
   clr <- z %*% basis
   e <- exp(clr - apply(clr, 1, max))
   e / rowSums(e)
