@@ -120,10 +120,15 @@ sufficient_stats_emission <- function(
   check_emission_distribution(emission)
   Y_obs <- mask_observed(Y, mask)
 
-  switch(
+  common_stats <- list(N_Z = rowSums(Z), N_W = rowSums(W))
+
+  per_emission_list <- switch(
     emission,
     "bernoulli" = {
-      list(S = t(Z) %*% Y_obs %*% W, F = t(Z) %*% (mask - Y_obs) %*% W)
+      list(
+        S = t(Z) %*% Y_obs %*% W,
+        F = t(Z) %*% (mask - Y_obs) %*% W,
+      )
     },
     "poisson" = {
       list(
@@ -133,6 +138,7 @@ sufficient_stats_emission <- function(
       )
     }
   )
+  return(c(common_stats, per_emission_list))
 }
 
 #' Posterior parameters of the connectivity matrix `alpha`
