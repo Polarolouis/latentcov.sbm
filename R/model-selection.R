@@ -601,3 +601,152 @@ model_selection_lbm_cov_internal <- function(
     )
   })
 }
+
+# Exact ICL in Wyse, Friel and Latouche fashion
+
+## Delta ICL_{g\to l} : moving row nodes
+
+#' Compute the \eqn{\Delta_{g\to l}ICL_{ex}(Z)}
+#'
+#' @param i an integer, indicating the row node being tested
+#' @param l an integer, indicating the cluster to which a node is
+#' added
+#' @param Sigma
+#' @param sigma2 the variance between columns of the matrix P
+#' @param Z the source clustering that will be modified, an
+#' indicator matrix
+#' @param Pstar the MAP P associated to Z
+#' @param Theta the precision matrix (inverse of \eqn{\Sigma}).
+#' Defaults to inverting \eqn{\Sigma}
+delta_ICLex_Z <- function(
+  i,
+  l,
+  Sigma,
+  sigma2,
+  Z,
+  Pstar,
+  Theta = solve(Sigma)
+) {
+  g <- which(Z[i, ] == 1)
+  # If there is no move delta is 0
+  if (g == l) {
+    return(0)
+  }
+
+  # Preparing Ztest
+  Ztest <- Z
+  Ztest[i, g] <- 0
+  Ztest[i, l] <- 1
+  Ptest <- relaxed_fixed_point_MAP_P(
+    Pinit = Pstar,
+    Sigma = Sigma,
+    sigma2 = sigma2,
+    Z = Ztest
+  )
+  # Preparing necessary quantities
+  n1 <- nrow(Pstar)
+
+  # Handle the case of N^Z_g = 0
+  added_term <- 0
+  if (sum(Ztest[, g]) == 0) {
+    added_term <- 0.5 * n1 * log(sigma2) + 0.5 * log(det(Sigma))
+  }
+
+  delta_P <- log(ilrInv(Ptest[i, ])[l]) -
+    log(ilrInv(Pstar[i, ])[g]) -
+    0.5 /
+      sigma2 *
+      (sum(diag(crossprod(Ptest, Theta %*% Ptest))) -
+        sum(diag(crossprod(Pstar, Theta %*% Pstar)))) -
+    0.5 *
+      (log(det(log_prior_plus_log_Z_given_P_hessian_vec_row(
+        Ptest,
+        Sigma,
+        sigma2
+      ))) -
+        log(det(log_prior_plus_log_Z_given_P_hessian_vec_row(
+          Pstar,
+          Sigma,
+          sigma2
+        )))) +
+    added_term
+  return(delta_P)
+}
+
+## Delta ICL_{s\to t} : moving column nodes
+
+delta_ICLex_Y_given_Z_W_moving_W <- function(
+  j,
+  t,
+  Y,
+  Z,
+  W,
+  S,
+  priors = list(a0 = 1, b0 = 1),
+  emission
+) {
+  check_emission_distribution(emission)
+  s <- which(W[j, ] == 1)
+  if (s == t) {
+    return(0)
+  }
+
+  Wtest <- W
+  Wtest[j, c(s, t)] <- c(0, 1)
+
+  # Preparing stats
+  N_Z <- colSums(Z)
+  N_W <- colSums(W)
+
+  # Preparing test stats
+  N_Wtest <- N_W
+  N_Wtest[s] <- N_Wtest[s] - 1
+  N_Wtest[t] <- N_Wtest[t] + 1
+  Stest <- t(Z) %*% Y %*% Wtest
+  if (N_Wtest[s] > 0) {
+    # Exit block delta with remaining nodes
+    exit_block_delta <- switch(
+      emission,
+      "bernoulli" = {
+        a0 <- priors[["a0"]]
+        b0 <- priors[["b0"]]
+
+        logL_m1 <- sum(
+          lgamma(Stest[, s] + a0) +
+            lgamma(N_Z * (N_W[s] - 1) - Stest[, s] + b0) -
+            lgamma(N_Z * (N_W[s] - 1) + a0 + b0) -
+            lgamma(S[, s] + a0) -
+            lgamma(N_Z * N_W[s] - S[, s] + b0) +
+            lgamma(N_Z * N_W[s] + a0 + b0)
+        )
+        logL_p1 <- sum(
+          lgamma(Stest[, t] + a0) +
+            lgamma(N_Z * (N_W[t] + 1) - Stest[, t] + b0) -
+            lgamma(N_Z * (N_W[t] + 1) + a0 + b0) -
+            lgamma(S[, t] + a0) -
+            lgamma(N_Z * N_W[t] - S[, t] + b0) +
+            lgamma(N_Z * N_W[t] + a0 + b0)
+        )
+        logL_m1 + logL_p1
+      },
+      "poisson" = {
+        a0 <- priors[["a0"]]
+        b0 <- priors[["b0"]]
+
+        logL_m1 <- sum(
+          lgamma(Stest[, s] + a0) -
+            (Stest[, s] + a0) * log(N_Z * (N_W[s] - 1) + b0) -
+            lgamma(S[, s] + a0) +
+            (S[, s] + a0) * log(N_Z * N_W[s] + b0)
+        )
+        logL_p1 <- sum(
+          lgamma(Stest[, t] + a0) -
+            (Stest[, t] + a0) * log(N_Z * (N_W[t] + 1) + b0) -
+            lgamma(S[, t] + a0) +
+            (S[, t] + a0) * log(N_Z * N_W[t] + b0)
+        )
+        logL_m1 + logL_p1
+      }
+    )
+  } else {}
+}
