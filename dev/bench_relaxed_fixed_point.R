@@ -40,7 +40,16 @@ Wwrong <- onehot_encode(sample.int(R, size = n2, replace = TRUE))
 update_order <- sample.int(n2)
 for (j in update_order) {
   max_idx <- which.max(sapply(seq(R), function(r) {
-    delta_ICLex_Y_given_Z_W_moving_W(j = j, t = r, Y, Z, Wwrong, crossprod(Z, Y %*% W), emission = "poisson") + delta_ICLex_W(j = j, t = r, Wwrong, gammas = rep(2, R))
+    delta_ICLex_Y_given_Z_W_moving_W(
+      j = j,
+      t = r,
+      Y,
+      Z,
+      Wwrong,
+      crossprod(Z, Y %*% W),
+      emission = "poisson"
+    ) +
+      delta_ICLex_W(j = j, t = r, Wwrong, gammas = rep(2, R))
   }))
 
   if (max_idx != which(Wwrong[j, ] == 1)) {
