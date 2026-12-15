@@ -28,8 +28,7 @@ icl_logL_alpha <- function(
 
   suff_emission_stats <- sufficient_stats_emission(Y, Z, W, emission, mask)
 
-  switch(
-    emission,
+  switch(emission,
     "poisson" = {
       a0 <- priors[["a0"]]
       b0 <- priors[["b0"]]
@@ -705,8 +704,7 @@ delta_ICLex_Y_given_Z_W_moving_W <- function(
   Stest <- t(Z) %*% Y %*% Wtest
   if (N_Wtest[s] > 0) {
     # Exit block delta with remaining nodes
-    exit_block_delta <- switch(
-      emission,
+    exit_block_delta <- switch(emission,
       "bernoulli" = {
         a0 <- priors[["a0"]]
         b0 <- priors[["b0"]]
@@ -748,5 +746,20 @@ delta_ICLex_Y_given_Z_W_moving_W <- function(
         logL_m1 + logL_p1
       }
     )
+  } else {}
+
+  return(exit_block_delta)
+}
+
+delta_ICLex_W <- function(j, t, W, gammas) {
+  s <- which(W[j, ] == 1)
+  if (s == t) {
+    return(0)
+  }
+
+  N_W <- colSums(W)
+
+  if (N_W[s] > 0) {
+    return(log(N_W[t] + gammas[t]) - log(N_W[s] - 1 + gammas[s]))
   } else {}
 }
