@@ -681,7 +681,7 @@ delta_ICLex_Y_given_Z_W_moving_W <- function(
   Y,
   Z,
   W,
-  S,
+  S = NULL,
   priors = list(a0 = 1, b0 = 1),
   emission
 ) {
@@ -698,14 +698,48 @@ delta_ICLex_Y_given_Z_W_moving_W <- function(
   N_Z <- colSums(Z)
   N_W <- colSums(W)
 
+  if (is.null(S)) {
+    S <- t(Z) %*% Y %*% W
+  }
+
   # Preparing test stats
   N_Wtest <- N_W
   N_Wtest[s] <- N_Wtest[s] - 1
   N_Wtest[t] <- N_Wtest[t] + 1
   Stest <- t(Z) %*% Y %*% Wtest
+
+  logL_p1_term <- switch(
+    emission,
+    "bernoulli" = {
+      a0 <- priors[["a0"]]
+      b0 <- priors[["b0"]]
+
+      logL_p1 <- sum(
+        lgamma(Stest[, t] + a0) +
+          lgamma(N_Z * (N_W[t] + 1) - Stest[, t] + b0) -
+          lgamma(N_Z * (N_W[t] + 1) + a0 + b0) -
+          lgamma(S[, t] + a0) -
+          lgamma(N_Z * N_W[t] - S[, t] + b0) +
+          lgamma(N_Z * N_W[t] + a0 + b0)
+      )
+      logL_p1
+    },
+    "poisson" = {
+      a0 <- priors[["a0"]]
+      b0 <- priors[["b0"]]
+
+      logL_p1 <- sum(
+        lgamma(Stest[, t] + a0) -
+          (Stest[, t] + a0) * log(N_Z * (N_W[t] + 1) + b0) -
+          lgamma(S[, t] + a0) +
+          (S[, t] + a0) * log(N_Z * N_W[t] + b0)
+      )
+      logL_p1
+    }
+  )
   if (N_Wtest[s] > 0) {
     # Exit block delta with remaining nodes
-    exit_block_delta <- switch(
+    logL_m1_term <- switch(
       emission,
       "bernoulli" = {
         a0 <- priors[["a0"]]
@@ -719,15 +753,7 @@ delta_ICLex_Y_given_Z_W_moving_W <- function(
             lgamma(N_Z * N_W[s] - S[, s] + b0) +
             lgamma(N_Z * N_W[s] + a0 + b0)
         )
-        logL_p1 <- sum(
-          lgamma(Stest[, t] + a0) +
-            lgamma(N_Z * (N_W[t] + 1) - Stest[, t] + b0) -
-            lgamma(N_Z * (N_W[t] + 1) + a0 + b0) -
-            lgamma(S[, t] + a0) -
-            lgamma(N_Z * N_W[t] - S[, t] + b0) +
-            lgamma(N_Z * N_W[t] + a0 + b0)
-        )
-        logL_m1 + logL_p1
+        logL_m1
       },
       "poisson" = {
         a0 <- priors[["a0"]]
@@ -739,15 +765,14 @@ delta_ICLex_Y_given_Z_W_moving_W <- function(
             lgamma(S[, s] + a0) +
             (S[, s] + a0) * log(N_Z * N_W[s] + b0)
         )
-        logL_p1 <- sum(
-          lgamma(Stest[, t] + a0) -
-            (Stest[, t] + a0) * log(N_Z * (N_W[t] + 1) + b0) -
-            lgamma(S[, t] + a0) +
-            (S[, t] + a0) * log(N_Z * N_W[t] + b0)
-        )
-        logL_m1 + logL_p1
+        logfact <- sum(crossprod(
+          Z,
+          lfactorial(Y[, -j]) %*% matrix(W[-j, s] - W[-j, t], ncol = 1)
+        ))
+        logL_m1 + logfact
       }
     )
+    exit_block_delta <- logL_m1_term + logL_p1_term
   } else {}
 
   return(exit_block_delta)
