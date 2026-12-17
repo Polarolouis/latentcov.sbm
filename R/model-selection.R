@@ -779,6 +779,7 @@ delta_ICLex_Y_given_Z_W_moving_W <- function(
 }
 
 delta_ICLex_W <- function(j, t, W, gammas) {
+  n2 <- nrow(W)
   s <- which(W[j, ] == 1)
   if (s == t) {
     return(0)
@@ -788,5 +789,18 @@ delta_ICLex_W <- function(j, t, W, gammas) {
 
   if (N_W[s] > 0) {
     return(log(N_W[t] + gammas[t]) - log(N_W[s] - 1 + gammas[s]))
-  } else {}
+  } else {
+    return(
+      log(N_W[t] + gammas[t]) -
+        log(gammas[s]) +
+        lgamma(n2 + sum(gammas)) -
+        lgamma(
+          n2 +
+            sum(gammas) -
+            gammas[s]
+        ) +
+        lgamma(sum(gammas) - gammas[s]) -
+        lgamma(sum(gammas))
+    )
+  }
 }
