@@ -12,6 +12,8 @@ delta_ICLex_Z(i, l, Sigma, sigma2, Z, Pstar, Theta = solve(Sigma))
 \item{l}{an integer, indicating the cluster to which a node is
 added}
 
+\item{Sigma}{the covariance matrix for the rows of P}
+
 \item{sigma2}{the variance between columns of the matrix P}
 
 \item{Z}{the source clustering that will be modified, an

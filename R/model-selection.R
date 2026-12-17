@@ -611,7 +611,7 @@ model_selection_lbm_cov_internal <- function(
 #' @param i an integer, indicating the row node being tested
 #' @param l an integer, indicating the cluster to which a node is
 #' added
-#' @param Sigma
+#' @param Sigma the covariance matrix for the rows of P
 #' @param sigma2 the variance between columns of the matrix P
 #' @param Z the source clustering that will be modified, an
 #' indicator matrix
@@ -675,6 +675,17 @@ delta_ICLex_Z <- function(
 
 ## Delta ICL_{s\to t} : moving column nodes
 
+#' Compute the \eqn{\Delta_{s\to t}ICL_{ex}(Y\mid Z, W)}
+#'
+#' @param j the column node index that will try to move
+#' @param t the index of the column block to move to
+#' @param Y the adjacency matrix
+#' @param Z the row clustering
+#' @param W the column clustering that will change
+#' @param S the sufficient stats, \eqn{S = Z^{\top} Y W}, will be
+#' recomputed if not provided
+#' @param priors a list of priors
+#' @param emission the emission distribution
 delta_ICLex_Y_given_Z_W_moving_W <- function(
   j,
   t,
@@ -778,12 +789,17 @@ delta_ICLex_Y_given_Z_W_moving_W <- function(
   return(exit_block_delta)
 }
 
-delta_ICLex_W <- function(j, t, W, gammas) {
+#' Computes the change in ICL for the p(W) part
+#' @inheritParams delta_ICLex_Y_given_Z_W_moving_W
+#' @param priors a list of priors, containing \code{"gammas"} the
+#' priors for W
+delta_ICLex_W <- function(j, t, W, priors) {
   n2 <- nrow(W)
   s <- which(W[j, ] == 1)
   if (s == t) {
     return(0)
   }
+  gammas <- priors[["gammas"]]
 
   N_W <- colSums(W)
 
